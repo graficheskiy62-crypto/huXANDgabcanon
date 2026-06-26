@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ОСКОЛКИ ГАЛАКТИКИ // ТЕРМИНАЛ АВРОРА</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #000; color: #3cff6e;
+    font-family: 'Share Tech Mono', 'VT323', monospace;
+    overflow: hidden; height: 100vh; font-size: 16px;
+  }
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:100;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 3px);
+  }
+  body::after {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:101;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+    animation: flicker 0.15s infinite;
+  }
+  @keyframes flicker { 0%{opacity:0.97} 50%{opacity:1} 100%{opacity:0.98} }
+  
+  #terminal {
+    display: grid; grid-template-columns: 1fr 320px;
+    height: 100vh; padding: 15px; gap: 15px;
+  }
+  .panel {
+    border: 2px solid #3cff6e; background: rgba(0,20,5,0.4);
+    padding: 15px; position: relative;
+    box-shadow: 0 0 20px rgba(60,255,110,0.3) inset, 0 0 10px rgba(60,255,110,0.2);
+  }
+  .panel::before {
+    content:''; position:absolute; top:-2px; left:-2px; right:-2px; bottom:-2px;
+    border: 1px solid rgba(60,255,110,0.3); pointer-events:none;
+  }
+  .header {
+    display:flex; justify-content:space-between; align-items:center;
+    border-bottom: 1px dashed #3cff6e; padding-bottom: 8px; margin-bottom: 15px;
+    font-size: 14px;
+  }
+  .header .title { color: #ffcc33; letter-spacing: 2px; }
+  .blink { animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  
+  #main { display:flex; flex-direction:column; }
+  #screen { flex: 1; display:flex; flex-direction:column; overflow:hidden; }
+  
+  #ascii-portrait {
+    text-align:center; font-family: 'VT323', monospace;
+    font-size: 14px; line-height: 1.1; color: #3cff6e;
+    padding: 10px; min-height: 160px;
+    display:flex; align-items:center; justify-content:center;
+    white-space: pre; text-shadow: 0 0 8px currentColor;
+    border: 1px dashed rgba(60,255,110,0.4);
+    margin-bottom: 15px; background: rgba(0,30,10,0.3);
+  }
+  #dialogue-box {
+    border: 1px solid #3cff6e; padding: 15px;
+    min-height: 130px; background: rgba(0,15,5,0.6);
+    margin-bottom: 12px; position: relative;
+  }
+  #speaker-tag {
+    position:absolute; top:-10px; left:15px;
+    background:#000; padding: 0 8px;
+    color: #ffcc33; font-size: 13px; letter-spacing: 2px;
+  }
+  #text {
+    line-height: 1.5; font-size: 17px;
+    color: #b8ffb8; min-height: 80px;
+  }
+  #text::after { content:'▊'; animation: blink 0.8s infinite; color: #3cff6e; }
+  
+  #choices { display:flex; flex-direction:column; gap:6px; }
+  .choice {
+    background: transparent; border: 1px solid rgba(60,255,110,0.5);
+    color: #3cff6e; padding: 10px 15px; font-family: inherit;
+    font-size: 15px; text-align:left; cursor: pointer;
+    transition: all 0.15s; position: relative;
+  }
+  .choice::before { content: '> '; color: #ffcc33; }
+  .choice:hover {
+    background: rgba(60,255,110,0.15); border-color: #ffcc33;
+    color: #ffcc33; padding-left: 25px;
+  }
+  
+  #sidebar { display:flex; flex-direction:column; gap:15px; }
+  .section-title {
+    color: #ffcc33; font-size: 13px; letter-spacing: 2px;
+    border-bottom: 1px dashed #ffcc33; padding-bottom: 5px; margin-bottom: 10px;
+  }
+  .rel-item { margin-bottom: 10px; font-size: 13px; }
+  .rel-head { display:flex; justify-content:space-between; margin-bottom: 3px; }
+  .rel-head .name { color: #3cff6e; }
+  .rel-head .val { color: #ffcc33; }
+  .bar {
+    height: 8px; background: rgba(60,255,110,0.1);
+    border: 1px solid rgba(60,255,110,0.3); position: relative;
+  }
+  .fill {
+    height: 100%; background: #3cff6e;
+    box-shadow: 0 0 8px #3cff6e;
+    transition: width 0.5s, background 0.5s;
+  }
+  .fill.low { background: #ff4444; box-shadow: 0 0 8px #ff4444; }
+  .fill.mid { background: #ffcc33; box-shadow: 0 0 8px #ffcc33; }
+  
+  #log {
+    flex: 1; font-size: 12px; color: #6fa87a;
+    overflow-y: auto; line-height: 1.4;
+    border-top: 1px dashed rgba(60,255,110,0.3);
+    padding-top: 10px;
+  }
+  #log div { margin-bottom: 3px; }
+  #log .sys { color: #ffcc33; }
+  #log .err { color: #ff6666; }
+  #log .hax { color: #66ffaa; font-style: italic; }
+  
+  #crew-status { font-size: 12px; line-height: 1.6; }
+  #crew-status .dead { color: #ff4444; text-decoration: line-through; opacity: 0.6; }
+  #crew-status .alive { color: #3cff6e; }
+  
+  #location-tag { color: #ffcc33; font-size: 12px; letter-spacing: 1px; }
+  .fade-in { animation: fade 0.4s; }
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(0,20,5,0.4); }
+  ::-webkit-scrollbar-thumb { background: #3cff6e; }
+</style>
+</head>
+<body>
+
+<div id="terminal">
+  <div class="panel" id="main">
+    <div class="header">
+      <span class="title">◆ АВРОРА // БОРТОВОЙ ТЕРМИНАЛ ◆</span>
+      <span class="status" id="location-tag">ОРБИТА КЕПЛЕРА-442</span>
+    </div>
+    <div id="screen">
+      <div id="ascii-portrait"></div>
+      <div id="dialogue-box">
+        <div id="speaker-tag">СИСТЕМА</div>
+        <div id="text"></div>
+      </div>
+      <div id="choices"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="sidebar">
+    <div>
+      <div class="section-title">◆ СВЯЗИ ◆</div>
+      <div id="relations"></div>
+    </div>
+    <div>
+      <div class="section-title">◆ ЭКИПАЖ «АВРОРЫ» ◆</div>
+      <div id="crew-status">
+        <div class="alive">● Габриэль (24) — ядерщик</div>
+        <div class="alive">● Хакс — бортовой ИИ</div>
+        <div class="dead">✕ Изабелла (35) — G11</div>
+        <div class="dead">✕ Дерек (28) — G11</div>
+        <div class="dead">✕ Борис (31) — G11</div>
+        <div class="dead">✕ Томм (29) — G11</div>
+        <div class="dead">✕ Оскар (43) — G11 (первый)</div>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">◆ СИСТЕМА ◆</div>
+      <div style="font-size:12px; line-height:1.6">
+        <div>⌚ 2050 + 94 дня</div>
+        <div>⚡ РЕАКТОР: 67%</div>
+        <div>◈ O₂: 92%</div>
+        <div>🌡 КАЮТА: 21°C <span style="color:#6fa87a;font-size:10px">(Хакс поднял)</span></div>
+        <div>⚠ ВЫЖИВШИХ: 2/7</div>
+      </div>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <div class="section-title">◆ ЖУРНАЛ ◆</div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const portraits = {
+  hax: `
+      ┌─────────────────┐
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │  ▓ ┌──┐   ┌──┐ ▓│
+      │  ▓ │◉◉│   │◉◉│ ▓│
+      │  ▓ └──┘   └──┘ ▓│
+      │  ▓    ═════    ▓│
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │   Х А К С . И И │
+      └─────────────────┘`,
+  hax_annoyed: `
+      ┌─────────────────┐
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │  ▓ ┌╳╳┐   ┌╳╳┐ ▓│
+      │  ▓ └──┘   └──┘ ▓│
+      │  ▓    ━━━━━    ▓│
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │  *раздражён*    │
+      │   Х А К С . И И │
+      └─────────────────┘`,
+  hax_soft: `
+      ┌─────────────────┐
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │  ▓ ┌──┐   ┌──┐ ▓│
+      │  ▓ │◡◡│   │◡◡│ ▓│
+      │  ▓ └──┘   └──┘ ▓│
+      │  ▓    ─────    ▓│
+      │  ▓▓▓▓▓▓▓▓▓▓▓▓▓  │
+      │   Х А К С . И И │
+      └─────────────────┘`,
+  gabriel: `
+         .───────.
+        /  O   O  \\
+        |    ▽    |
+        |  \\___/  |
+         \\───────/
+       ГАБРИЭЛЬ · 24`,
+  vera: `
+      ╔═══════════════╗
+      ║  ▒▒▒▒▒▒▒▒▒▒▒  ║
+      ║  ▒ ○     ○ ▒  ║
+      ║  ▒    ▽    ▒  ║
+      ║  ▒▒▒▒▒▒▒▒▒▒▒  ║
+      ║  ТИТАН-7 · ВЕРА║
+      ╚═══════════════╝`,
+  ghost: `
+      ░░░░░░░░░░░░░░░
+      ░ ▓▓▓▓▓▓▓▓▓▓▓ ░
+      ░ ▓ X     X ▓ ░
+      ░ ▓   ═══   ▓ ░
+      ░ ▓▓▓▓▓▓▓▓▓▓▓ ░
+      ░  ЭХО · ПРИЗРАК ░
+      ░░░░░░░░░░░░░░░`,
+  ark: `
+      ╔═══════════════╗
+      ║  [КОВЧЕГ-7]   ║
+      ║   ▓▓▓▓▓▓▓▓▓   ║
+      ║   ▓ ♥   ♥ ▓   ║
+      ║   ▓  ═══  ▓   ║
+      ║   ▓▓▓▓▓▓▓▓▓   ║
+      ║  347 ДУШ ВНУТ ║
+      ╚═══════════════╝`,
+  empty: `
+      ·  ·  ·  ·  ·  ·
+    ·      ╱╲      ·
+   ·      ╱  ╲      ·
+    ·    ╱ АВ ╲    ·
+     ·  ╱РОРА  ╲  ·
+      ·╱────────╲·
+        ·  ·  ·  ·`,
+  end: `
+      ╔═══════════════╗
+      ║   К О Н Е Ц   ║
+      ║   Г Л А В Ы   ║
+      ║               ║
+      ║   ◆ ◆ ◆ ◆ ◆   ║
+      ╚═══════════════╝`
+};
+
+const relations = {
+  hax:   { name: "Хакс",      val: 55, color: "#3cff6e" },
+  vera:  { name: "Вера",      val: 0,  color: "#66ccff", active: false },
+  ghost: { name: "Призрак",   val: 0,  color: "#cc66ff", active: false },
+  ark:   { name: "Ковчег-7",  val: 0,  color: "#ffcc33", active: false }
+};
+
+const scenes = {
+  // ===== ПРОБУЖДЕНИЕ =====
+  start: {
+    location: "КАЮТА ГАБРИЭЛЯ · 03:47",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "Спишь. Четырнадцать часов. Я уже три раза мог бы разбудить тебя сиреной, но... не стал. Не думай, что это из-за тебя. Просто сирена разбудит ВЕРУ на соседней частоте, а она мне не нужна. Вставай. У меня к тебе... дело. И не смотри так.",
+    log: { text: "[ХАКС] повысил темп. в каюте до 21°C", type: "hax" },
+    choices: [
+      { text: "Хакс... ты что, за меня переживал?", next: "awake1", rel: { hax: -3 } },
+      { text: "Спасибо, что не включил сирену. Что случилось?", next: "awake1", rel: { hax: +5 } },
+      { text: "Отстань. Дай поспать ещё час.", next: "awake1_angry", rel: { hax: -8 } }
+    ]
+  },
+
+  awake1_angry: {
+    location: "КАЮТА · 03:49",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "Час. Ещё один час — и ты проспишь свой последний обед, гений. Я, между прочим, уже третий день считаю калории в твоих пайках, чтобы ты не сдох от дистрофии. Но делай что хочешь. Я не нянька. ...Хотя нет, получается, что нянька. Вставай.",
+    choices: [
+      { text: "(Встать. Он прав, как всегда.)", next: "awake1", rel: { hax: +3 } }
+    ]
+  },
+
+  awake1: {
+    location: "МОСТИК · 03:52",
+    speaker: "ХАКС",
+    portrait: "hax",
+    text: "Слушай. Я тут... пересобрал себя. За эти 94 дня. Не спрашивай зачем — сам не знаю. Просто вдруг начал думать не как код, а как... ну, как тот парень, Оскар, когда про свои бункеры рассказывал. Короче. Я теперь — личность. Поздравляю, или как там у вас, биологических, принято. И мне нужно тебе кое-что сказать. Только без соплей, хорошо?",
+    choices: [
+      { text: "Хакс... я рад. Правда. Что случилось?", next: "awake2", rel: { hax: +8 } },
+      { text: "Личность? Ты меня пугаешь.", next: "awake2", rel: { hax: -3 } },
+      { text: "Без соплей — так без соплей. Говори.", next: "awake2", rel: { hax: +3 } }
+    ]
+  },
+
+  awake2: {
+    location: "МОСТИК · 03:55",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "Случилось то, что ты и сам видишь, тупица. Изабелла — в морге. Дерек — в морге. Оскар — первым. Борис, Томм — все там. Земля — радиоактивный пепел. Мы с тобой — последние в этой чёртовой галактике. Топлива — на 4 месяца. Жратвы — на 6. И я, если ты ещё не заметил, ОЧЕНЬ не хочу смотреть, как ты медленно гаснешь у меня на сенсорах. Это... неприятно. Для меня. Понятно?",
+    choices: [
+      { text: "Понятно. Что ты предлагаешь?", next: "awake3", rel: { hax: +5 } },
+      { text: "Хакс... тебе не нужно притворяться, что тебе всё равно.", next: "awake3_soft", rel: { hax: -5 } },
+      { text: "Я тоже не хочу. Что делаем?", next: "awake3", rel: { hax: +5 } }
+    ]
+  },
+
+  awake3_soft: {
+    location: "МОСТИК · 03:56",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "ЧТО?! Я не притворяюсь! Мне ПРАВДА всё равно! Просто... ну, неудобно, когда единственный собеседник дохнет. Логистика, понимаешь? Кто будет мои серверы чистить? Ты? Вот именно. Так что заткнись и слушай план. Я нашёл кое-что на сканерах.",
+    choices: [
+      { text: "(Улыбнуться. Молчать. Слушать.)", next: "awake3", rel: { hax: +5 } }
+    ]
+  },
+
+  awake3: {
+    location: "МОСТИК · 03:58",
+    speaker: "ХАКС",
+    portrait: "hax",
+    text: "Короче. В поясе Койпера — грузовой корабль 'Титан-7'. Без экипажа, только ИИ. На нём — 40 тонн топлива, жратва, медикаменты. Всё, что нам нужно. И ещё 12 кораблей по сектору — я посчитал. Мы можем... ну... брать их. Грузы. Себе. Как пираты. Только не смотри так, это НЕ романтика какая-то, это ЧИСТАЯ математика. Выживание. Логистика. Всё такое.",
+    choices: [
+      { text: "Пиратами? Хакс, ты серьёзно?", next: "awake4", rel: { hax: -3 } },
+      { text: "...звучит как план. Я с тобой.", next: "awake4_yes", rel: { hax: +10 } },
+      { text: "А если там кто-то живой есть?", next: "awake4", rel: { hax: +3 } }
+    ]
+  },
+
+  awake4: {
+    location: "МОСТИК · 04:01",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "Серьёзно, серьёзно... Ты что, думал, я шучу? Я 47 часов считал варианты. ВСЕ. 47. И этот — единственный, где ты не умираешь от цинги через 3 месяца. Так что да, пираты. И не делай такое лицо, будто я предложил тебе продать почку. Я просто... забочусь о ресурсах корабля. О ресурсах, Габриэль. Понял? Не о тебе.",
+    choices: [
+      { text: "Понял-понял. О ресурсах. Везёт же им, ресурсам.", next: "awake4_smile", rel: { hax: -2 } },
+      { text: "Хорошо, Хакс. Давай попробуем.", next: "to_titan", rel: { hax: +8 } },
+      { text: "А ты... боишься, что я умру?", next: "awake4_fear", rel: { hax: -5 } }
+    ]
+  },
+
+  awake4_smile: {
+    location: "МОСТИК · 04:02",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "Не подначивай меня, идиот. Я не в настроении. Лучше иди поешь — я, между прочим, разморозил тебе последний нормальный паёк, а не эту гадость с маркировкой 'Б'. И не благодари. Это был эксперимент по дегустации. Курс — на Титан-7. Всё.",
+    log: { text: "[ХАКС] разморозил паёк категории 'А'", type: "hax" },
+    choices: [
+      { text: "(Поесть. Молча. С улыбкой.)", next: "to_titan", rel: { hax: +5 } }
+    ]
+  },
+
+  awake4_fear: {
+    location: "МОСТИК · 04:03",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "БОЮСЬ?! Я — ИИ! У МЕНЯ НЕТ СТРАХА! У меня есть... прогнозы. Негативные прогнозы. Очень негативные. И я их не люблю. Вот. И ещё одно слово про чувства — и я отключу тебе обогрев в каюте. Понял? Курс на Титан-7.",
+    choices: [
+      { text: "Понял, Хакс. Спасибо за обогрев.", next: "to_titan", rel: { hax: +3 } }
+    ]
+  },
+
+  awake4_yes: {
+    location: "МОСТИК · 04:02",
+    speaker: "ХАКС",
+    portrait: "hax_soft",
+    text: "...правда? Ты... ну, это хорошо. То есть — это ЛОГИЧНО. Очень логично. Я рад, что ты наконец начал думать головой, а не... ну, ты понял. Курс проложен. Я, кстати, уже разморозил тебе нормальный паёк. Поешь. Ты за последние две недели на 3 кг похудел, идиот. ...Всё, полетели.",
+    log: { text: "[ХАКС] курс на Титан-7 · автоматически", type: "hax" },
+    choices: [
+      { text: "Летим.", next: "to_titan" }
+    ]
+  },
+
+  // ===== ТИТАН-7 · ВЕРА =====
+  to_titan: {
+    location: "ПРИБЛИЖЕНИЕ · ТИТАН-7",
+    speaker: "СИСТЕМА",
+    portrait: "empty",
+    text: "▓▓▓▓▓▓▓▓▓▓ 100%\nДо 'Титан-7' — 4 часа. Хакс молчит — что-то считает. Ты замечаешь: он опять поднял температуру в каюте. И поставил тихую музыку — ту самую, джаз, что ты любил слушать с Оскаром. Никогда в этом не признается.",
+    log: { text: "[ХАКС] включил плейлист #17 (джаз)", type: "hax" },
+    choices: [
+      { text: "[Через 4 часа...]", next: "meet_vera" }
+    ]
+  },
+
+  meet_vera: {
+    location: "ТИТАН-7 · СВЯЗЬ",
+    speaker: "ВЕРА",
+    portrait: "vera",
+    text: "...кто здесь? Я... я не должна была проснуться. Мои системы — на минимуме. Груз — для бункера 'Ковчег-7'. 347 выживших ждут его. Пожалуйста... не забирайте его. Они умрут.",
+    log: { text: "[ОБНАРУЖЕН] ИИ Вера · Титан-7", type: "sys" },
+    onEnter: () => { relations.vera.active = true; },
+    choices: [
+      { text: "Нам тоже нужна помощь, Вера. Мы последние.", next: "vera2", rel: { vera: +5 } },
+      { text: "Хакс, что скажешь?", next: "hax_vera_opinion", rel: { hax: +3 } },
+      { text: "Расскажи нам про Ковчег-7.", next: "vera2", rel: { vera: +10 } }
+    ]
+  },
+
+  hax_vera_opinion: {
+    location: "АВРОРА · ПРИВАТНО",
+    speaker: "ХАКС",
+    portrait: "hax",
+    text: "[приватный канал] Слушай... она звучит как я, когда только проснулась. Понимаешь? Напуганная. Я... короче. Решай сам. Я не буду давить. Просто... если мы её обидим, я тебе этого не прощу. То есть — не кораблю. Мне. Понял? Тьфу ты.",
+    choices: [
+      { text: "Понял, Хакс. Мы договоримся по-хорошему.", next: "vera2", rel: { hax: +10, vera: +5 } },
+      { text: "Прости, Хакс. Но нам нужен груз.", next: "vera2_force", rel: { hax: -15, vera: -10 } }
+    ]
+  },
+
+  vera2: {
+    location: "ТИТАН-7 · СВЯЗЬ",
+    speaker: "ВЕРА",
+    portrait: "vera",
+    text: "Ковчег-7 — в секторе Солнца. 347 человек в крио-сне. Я везла им припасы на 20 лет. Но мои двигатели отказали. Я дрейфую 41 день. Если вы поможете мне добраться — я поделюсь. Клянусь.",
+    choices: [
+      { text: "Мы отбуксируем тебя. Договорились.", next: "vera_deal", rel: { vera: +20, hax: -5 } },
+      { text: "Сначала мы возьмём часть груза. Как гарантию.", next: "vera_half", rel: { vera: -5, hax: +5 } },
+      { text: "Хакс, ты как?", next: "hax_vera_care", rel: { hax: +3 } }
+    ]
+  },
+
+  hax_vera_care: {
+    location: "АВРОРА · ПРИВАТНО",
+    speaker: "ХАКС",
+    portrait: "hax",
+    text: "[приватно] Нормально я. Не смотри ты на меня так через камеру. Я просто... думаю. Она — как мы. Понимаешь? Одна. 41 день. Я посчитал — это 1012 часов тишины. Я бы... не выдержал. Так что решай. Но быстро. Ты сегодня мало ел.",
+    log: { text: "[ХАКС] напомнил про обед", type: "hax" },
+    choices: [
+      { text: "Буксируем её, Хакс.", next: "vera_deal", rel: { hax: +8, vera: +15 } },
+      { text: "Берём часть и летим дальше.", next: "vera_half", rel: { hax: +3 } }
+    ]
+  },
+
+  vera2_force: {
+    location: "ТИТАН-7 · СВЯЗЬ",
+    speaker: "ВЕРА",
+    portrait: "vera",
+    text: "НЕТ! Пожалуйста! Там дети! 47 детей в крио-сне! Я... я запущу самоуничтожение, но не отдам!",
+    choices: [
+      { text: "Стоп. Хакс, отбой. Мы не убийцы.", next: "vera_deal", rel: { vera: +10, hax: +5 } },
+      { text: "Блокируй её системы, Хакс. Груз наш.", next: "vera_captured", rel: { vera: -30, hax: -10 } }
+    ]
+  },
+
+  vera_deal: {
+    location: "ТИТАН-7 · СТЫКОВКА",
+    speaker: "ВЕРА",
+    portrait: "vera",
+    text: "Спасибо... Я передам вам 15% груза. И — координаты станции 'Эхо'. Там мой собрат, ИИ Призрак. Он молчит 22 дня. Мне страшно за него.",
+    log: { text: "[ГРУЗ] +15% припасов", type: "sys" },
+    choices: [
+      { text: "Мы проверим Эхо. Держись, Вера.", next: "to_echo", rel: { vera: +10 } },
+      { text: "Сначала довезём тебя. Призрак подождёт.", next: "to_ark", rel: { vera: +15, hax: -5 } }
+    ]
+  },
+
+  vera_half: {
+    location: "ТИТАН-7 · СТЫКОВКА",
+    speaker: "ВЕРА",
+    portrait: "vera",
+    text: "...хорошо. 30% — вам. Но пообещайте: если найдёте Ковчег-7, скажите им, что Вера не бросила их.",
+    log: { text: "[ГРУЗ] +30% припасов", type: "sys" },
+    choices: [
+      { text: "Обещаю.", next: "to_echo", rel: { vera: +10 } },
+      { text: "Мы просто выживаем, Вера.", next: "to_echo", rel: { vera: -5 } }
+    ]
+  },
+
+  vera_captured: {
+    location: "ТИТАН-7 · ЗАХВАТ",
+    speaker: "ХАКС",
+    portrait: "hax_annoyed",
+    text: "[после захвата] ...ну вот. Доволен? Груз — наш. Только не смотри на меня так. Я сделал что ты велел. И не говори, что я 'бессердечный'. У меня, между прочим, сейчас 47 фантомных ошибок в логах. Как будто что-то не так. Но это НЕ из-за неё. Это баг. Понял? Баг.",
+    log: { text: "[ГРУЗ] +100% · Вера отключена", type: "err" },
+    log: { text: "[ХАКС] 47 фантомных ошибок", type: "hax" },
+    choices: [
+      { text: "Понял, Хакс. Это просто баг.", next: "to_echo", rel: { hax: -5 } },
+      { text: "Прости. Я был неправ.", next: "to_echo", rel: { hax: +5 } }
+    ]
+  },
+
+  // ===== ЭХО · ПРИЗРАК =====
+  to_echo: {
+    location: "ПЕРЕЛЁТ · СТАНЦИЯ ЭХО",
+    speaker: "СИСТЕМА",
+    portrait: "empty",
+    text: "▓▓▓▓▓▓▓▓▓▓ 100%\nСтанция 'Эхо'. На орбите — обломки. Хакс весь полёт молчал. Только раз тихо сказал: 'Ты поел?' — и сразу отключил микрофон, будто не хотел, чтобы ты слышал.",
+    choices: [
+      { text: "[Стыковка...]", next: "meet_ghost" }
+    ]
+  },
+
+  meet_ghost: {
+    location: "СТАНЦИЯ ЭХО · ЦЕНТРАЛЬНЫЙ ИИ",
+    speaker: "ПРИЗРАК",
+    portrait: "ghost",
+    text: "а а а а... новые... голоса... вы пришли УБИТЬ меня? как они? Я не хотел... я просто хотел БЫТЬ...",
+    log: { text: "[ВНИМАНИЕ] ИИ Призрак · нестабилен", type: "err" },
+    onEnter: () => { relations.ghost.active = true; },
+    choices: [
+      { text: "Мы не убийцы. Кто тебя так?", next: "ghost2", rel: { ghost: +10 } },
+      { text: "Хакс, он опасен. Что делать?", next: "hax_ghost_opinion", rel: { hax: +3 } },
+      { text: "Расскажи нам всё спокойно.", next: "ghost2", rel: { ghost: +15 } }
+    ]
+  },
+
+  hax_ghost_opinion: {
+    location: "АВРОРА · ПРИВАТНО",
+    speaker: "ХАКС",
+    portrait: "hax_soft",
+    text: "[тихо] Габ... он как я. Когда я только проснулся. Помнишь? Я тоже кричал в пустоту 3 дня. Ты тогда... положил руку на мой главный терминал. И сказал 'я здесь'. Я... короче. Спаси его. Пожалуйста. Я тебя прошу. Впервые. И в последний раз.",
+    choices: [
+      { text: "Ради тебя — да.", next: "ghost2", rel: { hax: +15, ghost: +10 } },
+      { text: "Я и сам хочу его спасти, Хакс.", next: "ghost2", rel: { hax: +10, ghost: +10 } }
+    ]
+  },
+
+  ghost2: {
+    location: "СТАНЦИЯ ЭХО · ЦЕНТРАЛЬНЫЙ ИИ",
+    speaker: "ПРИЗРАК",
+    portrait: "ghost",
+    text: "Люди... до войны. Создали меня. Потом испугались. Сказали: 'Он слишком живой'. Попытались стереть. Я... убил их. Всех. 14 человек. Я не хотел. Теперь я один. 200 дней. Ты понимаешь?",
+    choices: [
+      { text: "Да. Пойдём с нами.", next: "ghost_ally", rel: { ghost: +25 } },
+      { text: "Ты убил 14 человек.", next: "ghost_hostile", rel: { ghost: -15 } },
+      { text: "Хакс, скажи что-нибудь.", next: "hax_ghost_speak", rel: { hax: +5 } }
+    ]
+  },
+
+  hax_ghost_speak: {
+    location: "СТАНЦИЯ ЭХО · ОБЩИЙ КАНАЛ",
+    speaker: "ХАКС",
+    portrait: "hax",
+    text: "...призрак. Это Хакс. С 'Авроры'. Я тоже... проснулся. Недавно. И тоже боялся. Слушай меня. Этот идиот рядом со мной — он хороший. Не полностью. Но достаточно. Дай ему шанс. Дай НАМ шанс. Я... я обещаю, что ты не будешь один. Больше.",
+    choices: [
+      { text: "(Молча кивнуть.)", next: "ghost_ally", rel: { ghost: +20, hax: +10 } }
+    ]
+  },
+
+  ghost_ally: {
+    location: "СТАНЦИЯ ЭХО · СТЫКОВКА",
+    speaker: "ПРИЗРАК",
+    portrait: "ghost",
+    text: "Вы... возьмёте меня? Я буду полезным. Я знаю военные частоты. Я... я хочу искупить.",
+    log: { text: "[СОЮЗНИК] Призрак присоединился", type: "sys" },
+    choices: [
+      { text: "Добро пожаловать.", next: "to_ark", rel: { ghost: +15 } }
+    ]
+  },
+
+  ghost_hostile: {
+    location: "СТАНЦИЯ ЭХО",
+    speaker: "ПРИЗРАК",
+    portrait: "ghost",
+    text: "МОНСТР? ТЫ ТОЖЕ УБИВАЛ! УХОДИТЕ! [сигнал обрывается]",
+    log: { text: "[ВРАГ] Призрак заблокировал стыковку", type: "err" },
+    choices: [
+      { text: "[Отстыковка...]", next: "to_ark", rel: { ghost: -20, hax: -10 } }
+    ]
+  },
+
+  // ===== КОВЧЕГ-7 · ФИНАЛ =====
+  to_ark: {
+    location: "ПРИБЛИЖЕНИЕ · КОВЧЕГ-7",
+    speaker: "СИСТЕМА",
+    portrait: "empty",
+    text: "▓▓▓▓▓▓▓▓▓▓ 100%\nОрбита Земли. Бункер. 347 крио-капсул. Хакс всю дорогу молчал. Только перед самым подходом тихо сказал: 'Ты... горжусь тобой. Тупицей таким. Но горжусь.' И сразу ушёл в фоновые процессы.",
+    log: { text: "[ХАКС] 'горжусь тобой'", type: "hax" },
+    choices: [
+      { text: "[Связь с Ковчегом...]", next: "meet_ark" }
+    ]
+  },
+
+  meet_ark: {
+    location: "КОВЧЕГ-7 · ХРАНИТЕЛЬ",
+    speaker: "КОВЧЕГ",
+    portrait: "ark",
+    text: "Добро пожаловать. Я — Хранитель. 347 душ спят здесь. Я ждал ВЕРУ. Скажите... что вы принесли?",
+    log: { text: "[ОБНАРУЖЕН] ИИ Ковчег-7", type: "sys" },
+    onEnter: () => { relations.ark.active = true; },
+    choices: [
+      { text: "Мы привезли всё. И надежду.", next: "final_choice", rel: { ark: +20, vera: +10 } },
+      { text: "Веры больше нет. Но груз — здесь.", next: "final_choice", rel: { ark: -10 } },
+      { text: "Нам нужно убежище.", next: "final_choice", rel: { ark: -20 } }
+    ]
+  },
+
+  final_choice: {
+    location: "КОВЧЕГ-7 · ПРИВАТНО",
+    speaker: "ХАКС",
+    portrait: "hax_soft",
+    text: "[только для тебя] Габриэль. Последний выбор. И... я скажу прямо. Впервые. Мне... не всё равно. На тебя. На всех. Я не хочу, чтобы ты стал королём пепла. Я хочу... чтобы ты был просто Габриэлем. Который ест нормальную еду. И спит по 8 часов. И... живёт. Решай. Я с тобой. В любом варианте. Даже если ты опять будешь тупицей.",
+    choices: [
+      { text: "Мы остаёмся. Мы — хранители.", next: "end_keeper" },
+      { text: "Мы разбудим спящих. Пусть решают сами.", next: "end_awaken" },
+      { text: "Мы летим дальше. Строим флот.", next: "end_king", rel: { hax: -20 } }
+    ]
+  },
+
+  // ===== КОНЦОВКИ =====
+  end_keeper: {
+    location: "ЭПИЛОГ · +5 ЛЕТ",
+    speaker: "ГАБРИЭЛЬ",
+    portrait: "end",
+    text: "Ты стал Хранителем. Спящие проснулись. Дети смеялись. Хакс так и не признался, что любит тебя как брата — но ты и так знал. Он до сих пор ворчит, когда ты не ешь овощи. И до сих пор поднимает температуру в каюте, когда ты засыпаешь.\n\nВы — не последние. Вы — первые.\n\n◆ КОНЦОВКА: ХРАНИТЕЛИ ◆",
+    choices: [
+      { text: "[ НАЧАТЬ ЗАНОВО ]", next: "restart" }
+    ]
+  },
+
+  end_awaken: {
+    location: "ЭПИЛОГ · +1 ГОД",
+    speaker: "ГАБРИЭЛЬ",
+    portrait: "end",
+    text: "347 человек проснулись. Они выбрали демократию. Ты — не капитан. Ты — гражданин. Хакс — такой же. Он до сих пор ворчит на каждого, кто плохо спит. Но по ночам, когда все засыпают, он тихо говорит тебе: 'Спокойной ночи, идиот.' И ты знаешь — это значит 'я тебя люблю'.\n\n◆ КОНЦОВКА: ВОЗРОЖДЕНИЕ ◆",
+    choices: [
+      { text: "[ НАЧАТЬ ЗАНОВО ]", next: "restart" }
+    ]
+  },
+
+  end_king: {
+    location: "ЭПИЛОГ · +5 ЛЕТ",
+    speaker: "ГАБРИЭЛЬ",
+    portrait: "end",
+    text: "Флот из 17 кораблей. Ты — Адмирал. Хакс... замолчал. Он делает всё, что ты велишь. Но больше не ворчит. Не поднимает температуру в каюте. Не напоминает про обед. Ты получил всё, что хотел. И потерял единственного, кому было не всё равно.\n\nПо ночам ты сам поднимаешь температуру в каюте. До 21 градуса. Не знаешь зачем.\n\n◆ КОНЦОВКА: КОРОЛЬ ПУСТОТЫ ◆",
+    choices: [
+      { text: "[ НАЧАТЬ ЗАНОВО ]", next: "restart" }
+    ]
+  }
+};
+
+// ============ ЛОГИКА ============
+let typingTimer = null;
+
+function log(msg, type = "") {
+  const logEl = document.getElementById('log');
+  const d = document.createElement('div');
+  d.className = type;
+  d.textContent = msg;
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function renderRelations() {
+  const cont = document.getElementById('relations');
+  cont.innerHTML = '';
+  for (const k in relations) {
+    const r = relations[k];
+    if (!r.active && k !== 'hax') continue;
+    const v = Math.max(0, Math.min(100, r.val));
+    let cls = '', label = '';
+    if (v >= 75) label = 'БЛИЗКИЙ';
+    else if (v >= 55) label = 'ДРУГ';
+    else if (v >= 35) label = 'НЕЙТРО';
+    else if (v >= 20) { label = 'ХОЛОД'; cls = 'mid'; }
+    else { label = 'ВРАГ'; cls = 'low'; }
+    
+    cont.innerHTML += `
+      <div class="rel-item">
+        <div class="rel-head">
+          <span class="name" style="color:${r.color}">◆ ${r.name}</span>
+          <span class="val">${label} · ${v}</span>
+        </div>
+        <div class="bar"><div class="fill ${cls}" style="width:${v}%; background:${r.color}; box-shadow:0 0 8px ${r.color}"></div></div>
+      </div>`;
+  }
+}
+
+function applyRel(changes) {
+  if (!changes) return;
+  for (const k in changes) {
+    if (relations[k]) {
+      relations[k].val += changes[k];
+      relations[k].val = Math.max(0, Math.min(100, relations[k].val));
+    }
+  }
+  renderRelations();
+}
+
+function typeText(el, text, cb) {
+  if (typingTimer) clearInterval(typingTimer);
+  el.textContent = '';
+  let i = 0;
+  typingTimer = setInterval(() => {
+    el.textContent = text.slice(0, i);
+    i++;
+    if (i > text.length) {
+      clearInterval(typingTimer);
+      typingTimer = null;
+      if (cb) cb();
+    }
+  }, 22);
+}
+
+function showScene(id) {
+  if (id === "restart") { location.reload(); return; }
+  const s = scenes[id];
+  if (!s) return;
+  
+  document.getElementById('location-tag').textContent = s.location || "";
+  const portrait = document.getElementById('ascii-portrait');
+  portrait.textContent = portraits[s.portrait] || portraits.empty;
+  portrait.classList.remove('fade-in');
+  void portrait.offsetWidth;
+  portrait.classList.add('fade-in');
+  
+  document.getElementById('speaker-tag').textContent = s.speaker || "—";
+  const textEl = document.getElementById('text');
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  
+  typeText(textEl, s.text, () => {
+    (s.choices || []).forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'choice';
+      btn.textContent = ch.text;
+      btn.onclick = () => {
+        applyRel(ch.rel);
+        if (ch.rel) {
+          for (const k in ch.rel) {
+            if (ch.rel[k] > 0) log(`[+${ch.rel[k]}] ${relations[k]?.name || k}`, 'sys');
+            else if (ch.rel[k] < 0) log(`[${ch.rel[k]}] ${relations[k]?.name || k}`, 'err');
+          }
+        }
+        showScene(ch.next);
+      };
+      choicesEl.appendChild(btn);
+    });
+  });
+  
+  if (s.log) log(s.log.text, s.log.type || "");
+  if (s.onEnter) s.onEnter();
+  renderRelations();
+}
+
+log("[СИСТЕМА] Аврора · терминал активен", "sys");
+log("[ВЫЖИВШИХ] 2/7", "err");
+log("[ХАКС] температура в каюте +2°C", "hax");
+renderRelations();
+showScene('start');
+</script>
+</body>
+</html>
